@@ -52,6 +52,8 @@ def check_line(line):
 def main():
     line = check_line(EXCUSE.strip())
     saved = save_line(line)
+    if saved is None:
+        raise SystemExit("no writable output folder found")
     print(f"{len(line)} chars, saved to {saved}")
     return 0
 
