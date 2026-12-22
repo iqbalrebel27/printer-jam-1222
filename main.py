@@ -1,51 +1,60 @@
-"""Printer's confession, delivered as a single line of text."""
+"""Mom Is Grounding the Shoe — a printer explains the red ink."""
 
-from pathlib import Path
 import os
+from pathlib import Path
 
-CONFESSION = (
-    "I jammed on page 47 of your thesis at 2:58 a.m. because you called me "
-    "'the cheap one' in front of the scanner, and she's still telling the shredder."
+EXCUSE = (
+    "I printed your report card in red because you hid my spare toner "
+    "in a shoe, and your mother is currently grounding the shoe."
 )
-LIMIT = 160
+MAX_CHARS = 160
+FILENAME = "entry.txt"
 
 
-def destinations():
-    places = [Path("/output")]
-    override = os.getenv("MAKEFUN_OUTPUT_DIR")
-    if override:
-        places.append(Path(override))
-    places += [Path("output"), Path.cwd()]
-    ordered = []
-    for place in places:
-        if place not in ordered:
-            ordered.append(place)
-    return ordered
+def candidate_folders():
+    """Yield output folders in priority order, without duplicates."""
+    raw = ["/output", os.environ.get("MAKEFUN_OUTPUT_DIR"), "output", "."]
+    seen = set()
+    for item in raw:
+        if not item:
+            continue
+        folder = Path(item)
+        key = str(folder)
+        if key in seen:
+            continue
+        seen.add(key)
+        yield folder
 
 
-def deliver(text):
-    for folder in destinations():
+def save_line(line):
+    """Write the excuse to the first folder that accepts it."""
+    for folder in candidate_folders():
         try:
             folder.mkdir(parents=True, exist_ok=True)
-            target = folder / "entry.txt"
-            target.write_text(text + "\n", encoding="utf-8")
-            return target
+            destination = folder / FILENAME
+            destination.write_text(line + "\n", encoding="utf-8")
+            return destination
         except OSError:
-            pass
+            continue
     return None
 
 
-def run():
-    line = CONFESSION.strip()
-    assert "\n" not in line
-    assert 0 < len(line) <= LIMIT
-    assert line.startswith("I jammed on page 47")
-    assert line.endswith("telling the shredder.")
-    written = deliver(line)
-    where = written if written is not None else "nowhere writable"
-    print(f"entry ready: {len(line)} characters -> {where}")
+def check_line(line):
+    """Guard the format: single line, in limit, punchline intact."""
+    assert "\n" not in line and "\r" not in line
+    assert 0 < len(line) <= MAX_CHARS
+    assert line.startswith("I printed your report card in red")
+    assert "spare toner in a shoe" in line
+    assert line.endswith("grounding the shoe.")
+    return line
+
+
+def main():
+    line = check_line(EXCUSE.strip())
+    saved = save_line(line)
+    print(f"{len(line)} chars, saved to {saved}")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(run())
+    raise SystemExit(main())
