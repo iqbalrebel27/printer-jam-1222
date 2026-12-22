@@ -1,51 +1,51 @@
-#!/usr/bin/env python3
-"""Page 47, Still Telling the Shredder — one-line printer excuse entry."""
+"""Printer's confession, delivered as a single line of text."""
 
+from pathlib import Path
 import os
-import sys
 
-ENTRY = (
+CONFESSION = (
     "I jammed on page 47 of your thesis at 2:58 a.m. because you called me "
     "'the cheap one' in front of the scanner, and she's still telling the shredder."
 )
+LIMIT = 160
 
 
-def candidate_dirs():
-    dirs = ["/output"]
-    env_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
-    if env_dir:
-        dirs.append(env_dir)
-    dirs.extend(["output", "."])
-    seen = set()
-    unique = []
-    for directory in dirs:
-        if directory not in seen:
-            seen.add(directory)
-            unique.append(directory)
-    return unique
+def destinations():
+    places = [Path("/output")]
+    override = os.getenv("MAKEFUN_OUTPUT_DIR")
+    if override:
+        places.append(Path(override))
+    places += [Path("output"), Path.cwd()]
+    ordered = []
+    for place in places:
+        if place not in ordered:
+            ordered.append(place)
+    return ordered
 
 
-def main():
-    assert ENTRY.count("\n") == 0, "entry must be one line"
-    assert 1 <= len(ENTRY) <= 160, "entry must be 1-160 characters"
-    assert ENTRY.startswith("I jammed"), "printer speaks in first person"
-    assert not ENTRY.startswith(('"', "'")), "no wrapping quotes"
-    assert ENTRY.endswith("shredder."), "punchline lands last"
-
-    for directory in candidate_dirs():
+def deliver(text):
+    for folder in destinations():
         try:
-            os.makedirs(directory, exist_ok=True)
-            path = os.path.join(directory, "entry.txt")
-            with open(path, "w", encoding="utf-8") as handle:
-                handle.write(ENTRY + "\n")
-            print(f"wrote {path} ({len(ENTRY)} chars)")
-            return 0
+            folder.mkdir(parents=True, exist_ok=True)
+            target = folder / "entry.txt"
+            target.write_text(text + "\n", encoding="utf-8")
+            return target
         except OSError:
-            continue
+            pass
+    return None
 
-    print("warning: no writable output directory found", file=sys.stderr)
+
+def run():
+    line = CONFESSION.strip()
+    assert "\n" not in line
+    assert 0 < len(line) <= LIMIT
+    assert line.startswith("I jammed on page 47")
+    assert line.endswith("telling the shredder.")
+    written = deliver(line)
+    where = written if written is not None else "nowhere writable"
+    print(f"entry ready: {len(line)} characters -> {where}")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(run())
