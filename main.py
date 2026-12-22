@@ -1,62 +1,65 @@
-"""Mom Is Grounding the Shoe — a printer explains the red ink."""
+#!/usr/bin/env python3
+"""Mrs. Delgado's Empanadas - one-line printer excuse entry.
 
-import os
+Writes the single entry line to entry.txt in the first writable
+candidate location and echoes it to stdout.
+"""
+
+import sys
 from pathlib import Path
 
-EXCUSE = (
-    "I printed your report card in red because you hid my spare toner "
-    "in a shoe, and your mother is currently grounding the shoe."
+ENTRY = (
+    "I stopped at page 12 because Mrs. Delgado from 3B pays me in "
+    "empanadas to cool six more in my output tray, and your résumé "
+    "now smells like beef."
 )
-MAX_CHARS = 160
-FILENAME = "entry.txt"
+
+LIMIT = 160
 
 
-def candidate_folders():
-    """Yield output folders in priority order, without duplicates."""
-    raw = ["/output", os.environ.get("MAKEFUN_OUTPUT_DIR"), "output", "."]
-    seen = set()
-    for item in raw:
-        if not item:
-            continue
-        folder = Path(item)
-        key = str(folder)
-        if key in seen:
-            continue
-        seen.add(key)
-        yield folder
-
-
-def save_line(line):
-    """Write the excuse to the first folder that accepts it."""
-    for folder in candidate_folders():
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-            destination = folder / FILENAME
-            destination.write_text(line + "\n", encoding="utf-8")
-            return destination
-        except OSError:
-            continue
-    return None
-
-
-def check_line(line):
-    """Guard the format: single line, in limit, punchline intact."""
-    assert "\n" not in line and "\r" not in line
-    assert 0 < len(line) <= MAX_CHARS
-    assert line.startswith("I printed your report card in red")
-    assert "spare toner in a shoe" in line
-    assert line.endswith("grounding the shoe.")
-    return line
+def candidate_paths():
+    script_dir = Path(__file__).resolve().parent
+    seen = []
+    for base in (Path.cwd(), script_dir, Path("/tmp"), Path.home()):
+        target = base / "entry.txt"
+        if target not in seen:
+            seen.append(target)
+    return seen
 
 
 def main():
-    line = check_line(EXCUSE.strip())
-    saved = save_line(line)
-    if saved is None:
-        raise SystemExit("no writable output folder found")
-    print(f"{len(line)} chars, saved to {saved}")
+    line = ENTRY.strip()
+    if "\n" in line or "\r" in line:
+        raise SystemExit("entry must be exactly one line")
+    if len(line) > LIMIT:
+        raise SystemExit(f"entry is {len(line)} chars, over the {LIMIT} limit")
+    if len(line) >= 2 and line[0] == line[-1] and line[0] in "\"'":
+        raise SystemExit("entry must not be wrapped in quotes")
+
+    if not line:
+        raise SystemExit("entry must not be empty")
+
+    payload = line + "\n"
+    written = []
+    errors = []
+    for target in candidate_paths():
+        try:
+            target.write_text(payload, encoding="utf-8")
+            # Read back and require an exact single-line match before
+            # counting this location as a successful delivery.
+            if target.read_text(encoding="utf-8") != payload:
+                errors.append(f"{target}: read-back mismatch")
+                continue
+            written.append(str(target))
+        except OSError as exc:
+            errors.append(f"{target}: {exc}")
+
+    if not written:
+        raise SystemExit("could not write entry.txt anywhere: " + "; ".join(errors))
+
+    print(line)
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())
